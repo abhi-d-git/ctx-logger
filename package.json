@@ -1,0 +1,32 @@
+{
+  "name": "@abhinav-dev/ctx-logger",
+  "description": "Explicit, vendor-neutral structured logger for Node.js/TypeScript (pino engine).",
+  "license": "MIT",
+  "version": "0.1.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rimraf dist",
+    "prepublishOnly": "npm run clean && npm run build"
+  },
+  "dependencies": {
+    "pino": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.9",
+    "rimraf": "^6.0.0",
+    "typescript": "^5.9.3"
+  },
+  "exports": {
+    ".": {
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  }
+}
