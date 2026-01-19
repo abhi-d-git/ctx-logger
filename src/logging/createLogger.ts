@@ -8,57 +8,50 @@ import type {
   LoggerContext,
   ScopedLogger,
 } from "./types";
-
+import { getDefaultRedactKeys } from "./config/redaction";
 import type { LogEngine } from "./engine";
 import { redactMeta } from "./redact";
+import { loadLoggerConfig } from "./config/loadConfig";
 import { createPinoEngine } from "./engines/pinoEngine";
-
-function readEnv(key: string): string | undefined {
-  const v = process.env[key];
-  if (!v) return undefined;
-  const t = v.trim();
-  return t.length ? t : undefined;
-}
-
-function parseLogLevel(input: string | undefined): LogLevel | undefined {
-  if (!input) return undefined;
-  const v = input.toLowerCase();
-  if (
-    v === "debug" ||
-    v === "info" ||
-    v === "warn" ||
-    v === "error" ||
-    v === "fatal"
-  )
-    return v;
-  return undefined;
-}
-
-function getDefaultRedactKeys(): string[] {
-  return [
-    "authorization",
-    "cookie",
-    "set-cookie",
-    "password",
-    "token",
-    "secret",
-    "api_key",
-    "client_secret",
-  ];
-}
+import { StdoutTransport } from "./transports/stdoutTransport";
+import { LoggerConfig } from "./config/config";
+import { SplunkHecTransport } from "./transports/splunkHecTransport";
+import { DatadogHttpTransport } from "./transports/datadogHttpTransport";
 
 /**
  * Internal factory (pino only for now).
  * Later we can expand this to support other engines/transports without changing logger logic.
  */
-function createEngine(): LogEngine {
-  const level = parseLogLevel(readEnv("LOG_LEVEL")) ?? "info";
-  return createPinoEngine({ level });
+
+function createEngineFromConfig(config: LoggerConfig): LogEngine {
+  if (config.transport.kind === "stdout") {
+    return createPinoEngine({
+      level: config.logger.level,
+      transport: new StdoutTransport(),
+    });
+  }
+
+  if (config.transport.kind === "splunk_hec") {
+    return createPinoEngine({
+      level: config.logger.level,
+      transport: new SplunkHecTransport(config.transport),
+    });
+  }
+
+  if (config.transport.kind === "datadog_http") {
+    return createPinoEngine({
+      level: config.logger.level,
+      transport: new DatadogHttpTransport(config.transport),
+    });
+  }
+
+  throw new Error("Unsupported transport");
 }
 
 export function createLogger(options: CreateLoggerOptions = {}): Logger {
+  const config = loadLoggerConfig();
   const redactKeys = options.redactKeys ?? getDefaultRedactKeys();
-  const engine = createEngine();
+  const engine = createEngineFromConfig(config);
 
   function emit(
     level: LogLevel,

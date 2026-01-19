@@ -1,0 +1,18 @@
+{
+  "logger": { "level": "info", "transport": "datadog_http" },
+  "transport": {
+    "kind": "datadog_http",
+    "apiKey": "BADKEY",
+    "site": "datadoghq.com",
+    "source": "nodejs",
+    "tags": "team:demo,app:ctx-logger",
+    "batchMax": 2,
+    "flushIntervalMs": 300,
+    "queueMax": 1000,
+    "timeoutMs": 1000,
+    "retryInitialMs": 200,
+    "retryMaxMs": 1000,
+    "maxRetries": 3,
+    "maxRetryWindowMs": 20000
+  }
+}

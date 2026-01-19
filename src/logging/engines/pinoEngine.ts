@@ -3,13 +3,20 @@
 import pino, { Logger as PinoLogger } from "pino";
 import type { LogEngine } from "../engine";
 import type { LogLevel, LogMeta, LoggerContext } from "../types";
+import type { LogTransport } from "../transport";
 
 export interface PinoEngineOptions {
   /**
    * Pino log level threshold. e.g. "info"
-   * We'll set this from environment in createLogger (later).
+   * We'll set this from environment in createLogger.
    */
   level: LogLevel;
+
+  /**
+   * Where pino's NDJSON output should be written.
+   * stdout today; splunk/datadog later.
+   */
+  transport: LogTransport;
 
   /**
    * Optional: include pid/hostname. Default false for cleaner logs.
@@ -25,14 +32,22 @@ export interface PinoEngineOptions {
 export function createPinoEngine(options: PinoEngineOptions): LogEngine {
   const isoTime = options.isoTime ?? true;
   const includeBaseFields = options.includeBaseFields ?? false;
-  const destination = pino.destination(1);
+
+  // Route pino's newline-delimited JSON output through our transport.
+  // pino will call stream.write(chunk) per log line.
+  const stream = {
+    write(chunk: string) {
+      options.transport.write(chunk);
+    },
+  };
+
   const l = pino(
     {
       level: options.level,
       base: includeBaseFields ? undefined : null,
       timestamp: isoTime ? pino.stdTimeFunctions.isoTime : undefined,
     },
-    destination
+    stream as any
   );
 
   const methods: Record<LogLevel, (obj: object, msg?: string) => void> = {
@@ -43,12 +58,13 @@ export function createPinoEngine(options: PinoEngineOptions): LogEngine {
     fatal: l.fatal.bind(l),
   };
 
-  return new PinoEngine(l, methods);
+  return new PinoEngine(l, options.transport, methods);
 }
 
 class PinoEngine implements LogEngine {
   constructor(
     private readonly logger: PinoLogger,
+    private readonly transport: LogTransport,
     private readonly methods: Record<
       LogLevel,
       (obj: object, msg?: string) => void
@@ -61,8 +77,6 @@ class PinoEngine implements LogEngine {
     event: string,
     meta?: LogMeta
   ): void {
-    // Flatten into a single JSON object.
-    // We keep `event` as a first-class field.
     const payload: Record<string, unknown> = {
       ...ctx,
       level_name: level,
@@ -73,13 +87,10 @@ class PinoEngine implements LogEngine {
       },
     };
 
-    // No if/else ladder: just call the right method.
     this.methods[level](payload);
   }
 
-  async flush(_timeoutMs?: number): Promise<void> {
-    // stdout logging: no buffering to flush in typical setups
-    // Keep for interface completeness / future transports.
-    return;
+  async flush(timeoutMs?: number): Promise<void> {
+    await this.transport.flush(timeoutMs);
   }
 }
