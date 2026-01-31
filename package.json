@@ -2,7 +2,7 @@
   "name": "@abhinav-dev/ctx-logger",
   "description": "Explicit, vendor-neutral structured logger for Node.js/TypeScript (pino engine).",
   "license": "MIT",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": false,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
