@@ -5,8 +5,10 @@ import {
   SplunkHecTransportConfig,
   StdoutTransportConfig,
   TransportKind,
+  DatadogHttpTransportConfig,
+  TracingProvider,
 } from "./config";
-import { readEnv, readEnvInt, readEnvRequired } from "./env";
+import { readEnv, readEnvBool, readEnvInt, readEnvRequired } from "./env";
 import { DEFAULTS } from "./defaults";
 import { loadJsonConfig } from "./loadJsonConfig";
 import { LogLevel } from "../types";
@@ -35,7 +37,7 @@ function buildStdoutConfig(level: LogLevel): LoggerConfig {
 
 function buildSplunkHecConfig(
   level: LogLevel,
-  json: Partial<LoggerConfig>
+  json: Partial<LoggerConfig>,
 ): LoggerConfig {
   const jsonSplunk =
     json.transport?.kind === "splunk_hec" ? json.transport : undefined;
@@ -62,47 +64,59 @@ function buildSplunkHecConfig(
 
       batchMax: readEnvInt(
         "LOG_BATCH_MAX",
-        jsonSplunk?.batchMax ?? DEFAULTS.batchMax
+        jsonSplunk?.batchMax ?? DEFAULTS.batchMax,
       ),
       flushIntervalMs: readEnvInt(
         "LOG_FLUSH_INTERVAL_MS",
-        jsonSplunk?.flushIntervalMs ?? DEFAULTS.flushIntervalMs
+        jsonSplunk?.flushIntervalMs ?? DEFAULTS.flushIntervalMs,
       ),
       queueMax: readEnvInt(
         "LOG_QUEUE_MAX",
-        jsonSplunk?.queueMax ?? DEFAULTS.queueMax
+        jsonSplunk?.queueMax ?? DEFAULTS.queueMax,
       ),
 
       timeoutMs: readEnvInt(
         "LOG_HTTP_TIMEOUT_MS",
-        jsonSplunk?.timeoutMs ?? DEFAULTS.httpTimeoutMs
+        jsonSplunk?.timeoutMs ?? DEFAULTS.httpTimeoutMs,
       ),
       retryInitialMs: readEnvInt(
         "LOG_RETRY_INITIAL_MS",
-        jsonSplunk?.retryInitialMs ?? DEFAULTS.retryInitialMs
+        jsonSplunk?.retryInitialMs ?? DEFAULTS.retryInitialMs,
       ),
       retryMaxMs: readEnvInt(
         "LOG_RETRY_MAX_MS",
-        jsonSplunk?.retryMaxMs ?? DEFAULTS.retryMaxMs
+        jsonSplunk?.retryMaxMs ?? DEFAULTS.retryMaxMs,
       ),
       maxRetries: readEnvInt(
         "LOG_MAX_RETRIES",
-        jsonSplunk?.maxRetries ?? DEFAULTS.maxRetries
+        jsonSplunk?.maxRetries ?? DEFAULTS.maxRetries,
       ),
       maxRetryWindowMs: readEnvInt(
         "LOG_MAX_RETRY_WINDOW_MS",
-        jsonSplunk?.maxRetryWindowMs ?? DEFAULTS.maxRetryWindowMs
+        jsonSplunk?.maxRetryWindowMs ?? DEFAULTS.maxRetryWindowMs,
       ),
     },
   };
 }
 
+function parseTracingProvider(
+  v: string | undefined,
+): TracingProvider | undefined {
+  if (!v) return undefined;
+  const t = v.trim().toLowerCase();
+  if (t === "auto" || t === "ddtrace" || t === "otel")
+    return t as TracingProvider;
+  return undefined;
+}
+
 function buildDatadogHttpConfig(
   level: LogLevel,
-  json: Partial<LoggerConfig>
+  json: Partial<LoggerConfig>,
 ): LoggerConfig {
-  const jsonDd =
-    json.transport?.kind === "datadog_http" ? json.transport : undefined;
+  const jsonDd: Partial<DatadogHttpTransportConfig> | undefined =
+    json.transport?.kind === "datadog_http"
+      ? (json.transport as any)
+      : undefined;
 
   return {
     logger: { level, transport: "datadog_http" },
@@ -118,37 +132,54 @@ function buildDatadogHttpConfig(
 
       batchMax: readEnvInt(
         "LOG_BATCH_MAX",
-        jsonDd?.batchMax ?? DEFAULTS.batchMax
+        jsonDd?.batchMax ?? DEFAULTS.batchMax,
       ),
       flushIntervalMs: readEnvInt(
         "LOG_FLUSH_INTERVAL_MS",
-        jsonDd?.flushIntervalMs ?? DEFAULTS.flushIntervalMs
+        jsonDd?.flushIntervalMs ?? DEFAULTS.flushIntervalMs,
       ),
       queueMax: readEnvInt(
         "LOG_QUEUE_MAX",
-        jsonDd?.queueMax ?? DEFAULTS.queueMax
+        jsonDd?.queueMax ?? DEFAULTS.queueMax,
       ),
 
       timeoutMs: readEnvInt(
         "LOG_HTTP_TIMEOUT_MS",
-        jsonDd?.timeoutMs ?? DEFAULTS.httpTimeoutMs
+        jsonDd?.timeoutMs ?? DEFAULTS.httpTimeoutMs,
       ),
       retryInitialMs: readEnvInt(
         "LOG_RETRY_INITIAL_MS",
-        jsonDd?.retryInitialMs ?? DEFAULTS.retryInitialMs
+        jsonDd?.retryInitialMs ?? DEFAULTS.retryInitialMs,
       ),
       retryMaxMs: readEnvInt(
         "LOG_RETRY_MAX_MS",
-        jsonDd?.retryMaxMs ?? DEFAULTS.retryMaxMs
+        jsonDd?.retryMaxMs ?? DEFAULTS.retryMaxMs,
       ),
+
       maxRetries: readEnvInt(
         "LOG_MAX_RETRIES",
-        jsonDd?.maxRetries ?? DEFAULTS.maxRetries
+        jsonDd?.maxRetries ?? DEFAULTS.maxRetries,
       ),
       maxRetryWindowMs: readEnvInt(
         "LOG_MAX_RETRY_WINDOW_MS",
-        jsonDd?.maxRetryWindowMs ?? DEFAULTS.maxRetryWindowMs
+        jsonDd?.maxRetryWindowMs ?? DEFAULTS.maxRetryWindowMs,
       ),
+
+      tracing: {
+        enabled: readEnvBool(
+          "DD_ENABLE_TRACING",
+          jsonDd?.tracing?.enabled ?? DEFAULTS.datadogTracingEnabled,
+        ),
+        provider:
+          parseTracingProvider(readEnv("DD_TRACING_PROVIDER")) ??
+          jsonDd?.tracing?.provider ??
+          DEFAULTS.datadogTracingProvider,
+        includeGeneric: readEnvBool(
+          "DD_TRACING_INCLUDE_GENERIC",
+          jsonDd?.tracing?.includeGeneric ??
+            DEFAULTS.datadogTracingIncludeGeneric,
+        ),
+      },
     },
   };
 }
@@ -172,6 +203,6 @@ export function loadLoggerConfig(): LoggerConfig {
     return buildDatadogHttpConfig(level, jsonConfig);
 
   throw new Error(
-    `Unsupported LOG_TRANSPORT="${transport}" (supported: stdout, splunk_hec)`
+    `Unsupported LOG_TRANSPORT="${transport}" (supported: stdout, splunk_hec)`,
   );
 }

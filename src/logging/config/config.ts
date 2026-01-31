@@ -31,6 +31,13 @@ export interface SplunkHecTransportConfig {
   maxRetryWindowMs: number; // e.g. 20000
 }
 
+export type TracingProvider = "auto" | "ddtrace" | "otel";
+
+export interface DatadogTracingConfig {
+  enabled: boolean;
+  provider: TracingProvider;
+  includeGeneric: boolean;
+}
 export interface DatadogHttpTransportConfig {
   kind: "datadog_http";
   apiKey: string;
@@ -49,6 +56,8 @@ export interface DatadogHttpTransportConfig {
 
   maxRetries: number; // e.g. 10
   maxRetryWindowMs: number; // e.g. 20000
+
+  tracing?: DatadogTracingConfig;
 }
 
 export type TransportConfig =

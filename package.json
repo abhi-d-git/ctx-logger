@@ -24,6 +24,18 @@
     "rimraf": "^6.0.0",
     "typescript": "^5.9.3"
   },
+  "peerDependencies": {
+    "dd-trace": ">=3",
+    "@opentelemetry/api": ">=1"
+  },
+  "peerDependenciesMeta": {
+    "dd-trace": {
+      "optional": true
+    },
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
   "exports": {
     ".": {
       "require": "./dist/index.js",

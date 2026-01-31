@@ -2,6 +2,7 @@
 
 import type { LogTransport } from "../transport";
 import type { DatadogHttpTransportConfig } from "../config/config";
+import { getDatadogTraceFields } from "../tracing/datadogTraceBridge";
 import http from "node:http";
 import https from "node:https";
 
@@ -70,7 +71,7 @@ export class DatadogHttpTransport implements LogTransport {
     if (this.flushTimer) clearInterval(this.flushTimer);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.flush(
-      this.cfg.maxRetryWindowMs > 0 ? this.cfg.maxRetryWindowMs : 20000
+      this.cfg.maxRetryWindowMs > 0 ? this.cfg.maxRetryWindowMs : 20000,
     );
   }
 
@@ -156,10 +157,20 @@ export class DatadogHttpTransport implements LogTransport {
 
       const e: Record<string, unknown> = { ...(parsed as any) };
 
-      // Datadog helpers (do not overwrite service/env/version already in your logs)
+      // Datadog helpers (do not overwrite service/env/version already present in your logs)
       if (this.cfg.source) e.ddsource = this.cfg.source;
       if (this.cfg.tags) e.ddtags = this.cfg.tags;
 
+      // ✅ Implicit tracing injection (Datadog-only), best-effort
+      if (this.cfg.tracing?.enabled) {
+        const traceFields = getDatadogTraceFields(this.cfg.tracing);
+        // Only add if non-empty
+        if (traceFields && Object.keys(traceFields).length > 0) {
+          Object.assign(e, traceFields);
+        }
+      }
+
+      console.log("DD event (debug):", JSON.stringify(e));
       events.push(e);
     }
 
@@ -202,7 +213,7 @@ export class DatadogHttpTransport implements LogTransport {
       // Hard kill timer (covers DNS/connect/TLS stalls)
       const killTimer = setTimeout(() => {
         req.destroy(
-          new Error(`Datadog Logs timeout after ${this.cfg.timeoutMs}ms`)
+          new Error(`Datadog Logs timeout after ${this.cfg.timeoutMs}ms`),
         );
       }, this.cfg.timeoutMs);
       (killTimer as any).unref?.();
@@ -213,7 +224,7 @@ export class DatadogHttpTransport implements LogTransport {
 
       req.setTimeout(this.cfg.timeoutMs, () => {
         req.destroy(
-          new Error(`Datadog Logs timeout after ${this.cfg.timeoutMs}ms`)
+          new Error(`Datadog Logs timeout after ${this.cfg.timeoutMs}ms`),
         );
       });
 

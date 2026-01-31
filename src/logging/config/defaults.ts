@@ -22,4 +22,8 @@ export const DEFAULTS = {
   // datadog defaults
   datadogSite: "datadoghq.com",
   datadogSource: "nodejs",
+
+  datadogTracingEnabled: false,
+  datadogTracingProvider: "auto" as const,
+  datadogTracingIncludeGeneric: false,
 } as const;
